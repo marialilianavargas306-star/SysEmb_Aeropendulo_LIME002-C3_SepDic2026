@@ -1,0 +1,36 @@
+## Etapa 0: Prueba de vida
+
+**Objetivo:** confirmar que el proyecto compila, programa y que SWV funciona.
+
+**CubeMX**
+- Crea el proyecto con la placa STM32F407G-DISC1.
+- SYS, Debug: Serial Wire.
+- PD12 como GPIO_Output (LED verde de la placa).
+
+**Código**
+```c
+/* USER CODE BEGIN Includes */
+#include <stdio.h>
+/* USER CODE END Includes */
+
+/* USER CODE BEGIN 0 */
+int _write(int file, char *ptr, int len)
+{
+  for (int i = 0; i < len; i++) ITM_SendChar((uint32_t)*ptr++);
+  return len;
+}
+/* USER CODE END 0 */
+
+/* USER CODE BEGIN 2 */
+printf("Etapa 0: arranque OK\r\n");
+/* USER CODE END 2 */
+
+/* dentro del while(1) */
+/* USER CODE BEGIN 3 */
+HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12);
+printf("tick %lu\r\n", HAL_GetTick());
+HAL_Delay(500);
+/* USER CODE END 3 */
+```
+
+**Debe pasar:** el LED verde parpadea cada 0.5 s y la consola SWV muestra los "tick".
