@@ -1,0 +1,59 @@
+## Etapa 2: Motor solo (PWM manual)
+
+**Objetivo:** mover el motor a un PWM bajo y fijo, sin sensores.
+
+**CubeMX** (además de lo anterior)
+- TIM1: Channel 1 en *PWM Generation CH1* (PE9). Prescaler 0, Counter Period (ARR) 8399. Eso da 20 kHz con el reloj de 168 MHz.
+- PA0 como GPIO_Input (botón azul).
+
+*Si tu motor va con un ESC:* usa Prescaler 167 y ARR 19999 (50 Hz) y comanda el pulso entre 1000 y 2000 us (CCR entre 1000 y 2000). El código de abajo es para driver de MOSFET.
+
+**Código**
+```c
+/* USER CODE BEGIN 0 */
+/* ...lo de las etapas anteriores... */
+#define PWM_ARR        8399
+#define DUTY_MAX_PCT   20.0f
+
+static void Motor_Duty(float pct)
+{
+  if (pct < 0.0f) pct = 0.0f;
+  if (pct > DUTY_MAX_PCT) pct = DUTY_MAX_PCT;
+  __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1,
+                        (uint32_t)(pct * 0.01f * (PWM_ARR + 1)));
+}
+
+static inline int Boton_Presionado(void)   /* botón azul = hombre muerto */
+{
+  return HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET;
+}
+/* USER CODE END 0 */
+
+/* USER CODE BEGIN 2 */
+ssd1306_Init();
+HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
+Motor_Duty(0.0f);
+/* USER CODE END 2 */
+
+/* dentro del while(1) */
+/* USER CODE BEGIN 3 */
+#define DUTY_PRUEBA_PCT  10.0f
+static float duty = 0.0f;
+
+if (Boton_Presionado()) {
+  if (duty < DUTY_PRUEBA_PCT) duty += 0.5f;       /* rampa suave */
+  HAL_GPIO_WritePin(GPIOD, GPIO_PIN_12, GPIO_PIN_SET);
+} else {
+  duty = 0.0f;
+  HAL_GPIO_WritePin(GPIOD, GPIO_PIN_12, GPIO_PIN_RESET);
+}
+Motor_Duty(duty);
+
+char l[24];
+snprintf(l, sizeof l, "duty: %.1f %%", duty);
+Oled_4Lineas("MOTOR SOLO", l, Boton_Presionado() ? "ACTIVO" : "apagado", "");
+HAL_Delay(50);
+/* USER CODE END 3 */
+```
+
+**Debe pasar:** al mantener el botón azul, el motor arranca suave hasta 10 % y se detiene al soltarlo. Si no gira, sube `DUTY_PRUEBA_PCT` de a poco y revisa alimentación del driver, GND común y la señal en PE9.
