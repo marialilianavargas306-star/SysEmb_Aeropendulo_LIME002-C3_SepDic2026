@@ -1,0 +1,68 @@
+## Etapa 1: Pantalla OLED
+
+**Objetivo:** que la OLED muestre texto y un contador.
+
+**Librería:** descarga `afiskon/stm32-ssd1306` (GitHub). Copia `ssd1306.c`, `ssd1306_fonts.c` a `Core/Src` y `ssd1306.h`, `ssd1306_fonts.h` a `Core/Inc`. Copia también `ssd1306_conf_template.h` a `Core/Inc` y renómbralo `ssd1306_conf.h`.
+
+**CubeMX**
+- SPI2: modo *Transmit Only Master*, 8 bits, Prescaler 8, CPOL Low, CPHA 1 Edge. Pines PB13 (SCK) y PB15 (MOSI).
+- PB12, PD0 y PD1 como GPIO_Output (CS, DC, RES). Ponlos en nivel inicial alto.
+
+**`ssd1306_conf.h`** (deja solo esto activo en las secciones de microcontrolador y bus)
+```c
+#define STM32F4
+#define SSD1306_USE_SPI
+
+#define SSD1306_SPI_PORT        hspi2
+#define SSD1306_CS_Port         GPIOB
+#define SSD1306_CS_Pin          GPIO_PIN_12
+#define SSD1306_DC_Port         GPIOD
+#define SSD1306_DC_Pin          GPIO_PIN_0
+#define SSD1306_Reset_Port      GPIOD
+#define SSD1306_Reset_Pin       GPIO_PIN_1
+```
+Si tu OLED es **I2C** (4 pines): usa `#define SSD1306_USE_I2C`, `SSD1306_I2C_PORT hi2c3` y habilita I2C3 en CubeMX (PA8 = SCL, PC9 = SDA).
+Si DC y RES no van a PD0 y PD1, cambia solo esas líneas.
+
+**Código**
+```c
+/* USER CODE BEGIN Includes */
+#include <stdio.h>
+#include "ssd1306.h"
+#include "ssd1306_fonts.h"
+/* USER CODE END Includes */
+
+/* USER CODE BEGIN 0 */
+int _write(int file, char *ptr, int len)
+{
+  for (int i = 0; i < len; i++) ITM_SendChar((uint32_t)*ptr++);
+  return len;
+}
+
+/* Muestra 4 líneas de texto (18 caracteres por línea) */
+static void Oled_4Lineas(const char *a, const char *b, const char *c, const char *d)
+{
+  ssd1306_Fill(Black);
+  ssd1306_SetCursor(0, 0);  ssd1306_WriteString((char *)a, Font_7x10, White);
+  ssd1306_SetCursor(0, 16); ssd1306_WriteString((char *)b, Font_7x10, White);
+  ssd1306_SetCursor(0, 32); ssd1306_WriteString((char *)c, Font_7x10, White);
+  ssd1306_SetCursor(0, 48); ssd1306_WriteString((char *)d, Font_7x10, White);
+  ssd1306_UpdateScreen();
+}
+/* USER CODE END 0 */
+
+/* USER CODE BEGIN 2 */
+ssd1306_Init();
+/* USER CODE END 2 */
+
+/* dentro del while(1) */
+/* USER CODE BEGIN 3 */
+static uint32_t n = 0;
+char l[24];
+snprintf(l, sizeof l, "cuenta: %lu", (unsigned long)n++);
+Oled_4Lineas("AEROPENDULO", "Prueba OLED", l, "");
+HAL_Delay(500);
+/* USER CODE END 3 */
+```
+
+**Debe pasar:** la pantalla muestra el texto y el contador sube cada 0.5 s. Si queda en blanco, revisa DC/RES/CS y el tipo de bus. Si sale espejada, activa `SSD1306_MIRROR_VERT` o `SSD1306_MIRROR_HORIZ` en el conf.
