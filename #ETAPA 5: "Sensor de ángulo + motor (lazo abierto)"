@@ -1,0 +1,35 @@
+## Etapa 5: Sensor de ángulo + motor (lazo abierto)
+
+**Objetivo:** ver cómo responde el ángulo al empuje, sin control. El potenciómetro funciona como acelerador.
+
+**Código** (con todo lo de las Etapas 2, 3 y 4)
+```c
+/* USER CODE BEGIN 2 */
+ssd1306_Init();
+HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
+Motor_Duty(0.0f);
+/* USER CODE END 2 */
+
+/* dentro del while(1) */
+/* USER CODE BEGIN 3 */
+float ang  = Angulo_deg(ADC_Promedio(CH_ANGULO, 8));
+float duty = (ADC_Promedio(CH_SETPOINT, 8) / 4095.0f) * DUTY_MAX_PCT;
+
+int ok = Boton_Presionado() && (ang < ANG_LIMITE_SEG);
+Motor_Duty(ok ? duty : 0.0f);
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_12, ok ? GPIO_PIN_SET : GPIO_PIN_RESET);
+
+printf("DUTY:%.1f ANG:%.1f\r\n", duty, ang);
+
+char l1[24], l2[24];
+snprintf(l1, sizeof l1, "duty: %.1f %%", duty);
+snprintf(l2, sizeof l2, "ang: %.1f deg", ang);
+Oled_4Lineas("LAZO ABIERTO", l1, l2, ok ? "ACTIVO" : "apagado");
+HAL_Delay(50);
+/* USER CODE END 3 */
+```
+
+**Debe pasar y qué anotar**
+- **Al subir el empuje, el ángulo debe aumentar.** Si baja, invierte la calibración de la Etapa 3 *antes* de pasar a las siguientes etapas; con el signo equivocado, el control empujaría cada vez más fuerte.
+- Anota el duty con el que el brazo empieza a levantarse y el duty con el que se queda en un ángulo (por ejemplo, 45°). Sirve para elegir las ganancias.
+- Comprueba que el corte de seguridad funciona (el motor se apaga al pasar `ANG_LIMITE_SEG`).
